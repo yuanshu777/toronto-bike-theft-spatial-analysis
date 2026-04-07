@@ -60,8 +60,17 @@ Bike theft is both a public safety and mobility issue in Toronto. This project a
 - Alternate render: `313a2-try (1).html`
 - PDF report: `313A2.pdf`
 
-Optional preview image:
+## Visual Highlights
+### 1) Interactive Theft Map (Neighborhood + Bike Value Overlay)
+![Interactive theft map](assets/map_overview.png)
 
+### 2) Neighborhood Trend Explorer (2014-2024)
+![Neighborhood trend chart](assets/trend_chart.png)
+
+### 3) Bike Make Ranking Table
+![Bike make ranking table](assets/bike_make_table.png)
+
+### 4) Density Snapshot
 ![Toronto bike theft density](A2/toronto_bike_theft_density_2020.png)
 
 ## Reproducibility
