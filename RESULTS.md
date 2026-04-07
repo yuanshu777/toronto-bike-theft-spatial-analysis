@@ -9,5 +9,5 @@ Interactive spatial and temporal visualizations identify where and when bike the
 - Time-of-day patterns suggest practical prevention windows for cyclists.
 
 ## Deliverables
-- Interactive HTML reports in `A2/`
-- PDF report: `313A2.pdf`
+- Interactive HTML reports in `outputs/interactive/`
+- PDF report: `reports/toronto_bike_theft_dashboard_report.pdf`

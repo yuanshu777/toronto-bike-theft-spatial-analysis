@@ -28,13 +28,13 @@ library(leaflet.extras)
 library(viridis)
 
 # Load and process the data
-bike_thefts_sf <- st_read("Bicycle_Thefts_Open_Data.geojson", quiet = TRUE) %>%
+bike_thefts_sf <- st_read("../data/bike_theft_incidents.geojson", quiet = TRUE) %>%
   mutate(
     occurence_date = as.Date(OCC_DATE, format = "%a, %d %b %Y %H:%M:%S GMT"),
     report_date = as.Date(REPORT_DATE, format = "%a, %d %b %Y %H:%M:%S GMT")
   )
 
-neighborhoods_sf <- st_read("Neighbourhoods - 4326.geojson", quiet = TRUE)
+neighborhoods_sf <- st_read("../data/toronto_neighborhood_boundaries.geojson", quiet = TRUE)
 
 # Clean neighborhood names
 bike_thefts_sf$NEIGHBOURHOOD_158 <- tolower(trimws(gsub(" \\(\\d+\\)", "", bike_thefts_sf$NEIGHBOURHOOD_158)))
@@ -207,7 +207,7 @@ library(tidyverse)
 library(plotly)
 
 # Read and process the data
-data <- read.csv("Bicycle_Thefts_Open_Data.csv")
+data <- read.csv("../data/bike_theft_incidents.csv")
 
 # Function to clean neighborhood names (remove numbers in parentheses)
 clean_neighborhood_name <- function(name) {
@@ -397,7 +397,7 @@ library(tidyr)
 library(readr)
 
 # Read the data
-bike_thefts_data <- read_csv('combined_Data.csv')
+bike_thefts_data <- read_csv("../data/bike_theft_incidents.csv")
 
 # Filter data for 2014-2024
 bike_thefts_data <- bike_thefts_data %>%
@@ -560,7 +560,7 @@ library(readr)
 library(DT)
 
 # Load data
-bike_thefts_data <- read_csv('Bicycle_Thefts_Open_Data.csv', col_types = cols()) %>%
+bike_thefts_data <- read_csv("../data/bike_theft_incidents.csv", col_types = cols()) %>%
   filter(OCC_YEAR >= 2014, OCC_YEAR <= 2024)
 
 # Calculate total thefts by bike make

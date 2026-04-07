@@ -1,10 +1,10 @@
 ﻿# Dataset Documentation
 
 ## Core Files
-- `A2/Bicycle_Thefts_Open_Data.csv`
-- `A2/Bicycle_Thefts_Open_Data.geojson`
-- `A2/Neighbourhoods - 4326.geojson`
-- `A2/neighbourhood-profiles-2021-158-model.xlsx`
+- `data/bike_theft_incidents.csv`
+- `data/bike_theft_incidents.geojson`
+- `data/toronto_neighborhood_boundaries.geojson`
+- `data/toronto_neighborhood_profiles_2021.xlsx`
 
 ## Shape Highlights
 - Bike theft dataset: 36,125 records

@@ -24,10 +24,10 @@ Bike theft is both a public safety and mobility issue in Toronto. This project a
 
 ## Data
 ### Core Sources
-- `A2/Bicycle_Thefts_Open_Data.csv`
-- `A2/Bicycle_Thefts_Open_Data.geojson`
-- `A2/Neighbourhoods - 4326.geojson`
-- `A2/neighbourhood-profiles-2021-158-model.xlsx`
+- `data/bike_theft_incidents.csv`
+- `data/bike_theft_incidents.geojson`
+- `data/toronto_neighborhood_boundaries.geojson`
+- `data/toronto_neighborhood_profiles_2021.xlsx`
 
 ### Scope
 - Time window: **2014-2024**
@@ -41,24 +41,34 @@ Bike theft is both a public safety and mobility issue in Toronto. This project a
 
 ## Repository Structure
 ```text
-313/
-  README.md
-  DEPLOYMENT.md
-  A2/
-    313a2 try.Rmd
-    313a2-try.html
-    Bicycle_Thefts_Open_Data.csv
-    Bicycle_Thefts_Open_Data.geojson
-    Neighbourhoods - 4326.geojson
-    neighbourhood-profiles-2021-158-model.xlsx
-    toronto_bike_theft_density_2020.png
-  313A2.pdf
+toronto-bike-theft-dashboard/
+  analysis/
+    toronto_bike_theft_dashboard.Rmd
+  data/
+    bike_theft_incidents.csv
+    bike_theft_incidents.geojson
+    toronto_neighborhood_boundaries.geojson
+    toronto_neighborhood_profiles_2021.xlsx
+  assets/
+    map_overview.png
+    trend_chart.png
+    bike_make_table.png
+    theft_density_2020.png
+  outputs/interactive/
+    dashboard_main.html
+    dashboard_alternate.html
+  reports/
+    toronto_bike_theft_dashboard_report.pdf
+  archive/
+    legacy_exports/
+    local_state/
 ```
 
 ## Demo Artifacts
-- Interactive HTML report: `A2/313a2-try.html`
-- Alternate render: `313a2-try (1).html`
-- PDF report: `313A2.pdf`
+- Interactive HTML report: `outputs/interactive/dashboard_main.html`
+- Alternate render: `outputs/interactive/dashboard_alternate.html`
+- Legacy archived render: `archive/legacy_exports/dashboard_copy_legacy.html`
+- PDF report: `reports/toronto_bike_theft_dashboard_report.pdf`
 
 ## Visual Highlights
 ### 1) Interactive Theft Map (Neighborhood + Bike Value Overlay)
@@ -71,12 +81,12 @@ Bike theft is both a public safety and mobility issue in Toronto. This project a
 ![Bike make ranking table](assets/bike_make_table.png)
 
 ### 4) Density Snapshot
-![Toronto bike theft density](A2/toronto_bike_theft_density_2020.png)
+![Toronto bike theft density](assets/theft_density_2020.png)
 
 ## Reproducibility
 ```r
 source("requirements.R")
-rmarkdown::render("A2/313a2 try.Rmd")
+rmarkdown::render("analysis/toronto_bike_theft_dashboard.Rmd")
 ```
 
 ## Live Presentation: Is Shiny/HTML Better?

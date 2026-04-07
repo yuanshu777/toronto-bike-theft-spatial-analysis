@@ -1,14 +1,14 @@
-﻿# Generated large artifacts
-A2/combined_Data.csv
-A2/toronto_bike_thefts_2020.html
-A2/toronto_bike_thefts_2020_files/
-A2 (1).zip
+﻿# Generated large legacy exports
+archive/legacy_exports/combined_data_legacy.csv
+archive/legacy_exports/toronto_bike_thefts_2020_widget_dump.html
+archive/legacy_exports/toronto_bike_thefts_2020_widget_assets/
+archive/legacy_exports/a2_backup.zip
 
 # R local state
 .Rhistory
 .RData
-A2/.Rhistory
-A2/.RData
+archive/local_state/.Rhistory
+archive/local_state/.RData
 
 # OS/editor
 .DS_Store

@@ -5,7 +5,7 @@ This project currently includes interactive HTML outputs generated from R Markdo
 ## Option A: GitHub Pages (Fastest)
 Use this if you want a quick live demo link for applications.
 
-1. Keep the rendered HTML you want to publish (for example `A2/313a2-try.html`).
+1. Keep the rendered HTML you want to publish (for example `outputs/interactive/dashboard_main.html`).
 2. In GitHub repo settings, enable Pages from the `main` branch and selected folder.
 3. Publish and share the Pages URL in your README and resume.
 

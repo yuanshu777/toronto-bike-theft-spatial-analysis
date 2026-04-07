@@ -14,7 +14,7 @@ source("requirements.R")
 Run:
 
 ```r
-rmarkdown::render("A2/313a2 try.Rmd")
+rmarkdown::render("analysis/toronto_bike_theft_dashboard.Rmd")
 ```
 
 ## Note
