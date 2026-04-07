@@ -1,0 +1,17 @@
+﻿# Generated large artifacts
+A2/combined_Data.csv
+A2/toronto_bike_thefts_2020.html
+A2/toronto_bike_thefts_2020_files/
+A2 (1).zip
+
+# R local state
+.Rhistory
+.RData
+A2/.Rhistory
+A2/.RData
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

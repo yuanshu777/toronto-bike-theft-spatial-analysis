@@ -1,0 +1,629 @@
+---
+title: "Things You Need to Know as a Cyclist in Toronto: A Insight into Bike Theft (2014-2024)"
+output:
+pdf_document:
+author: "Yuanshu Wang & Daniel Xie"
+toc_depth: 3
+theme: cerulean
+---
+
+# Introduction
+
+Every year, thousands of cyclists in Toronto face the challenge of bicycle theft, a problem that not only affects individuals but also impacts the broader cycling community and city resources. This article presents a data-driven analysis of bike theft patterns across Toronto from 2014 to 2024, aiming to provide insights into trends such as theft locations, peak times, and commonly targeted bike brands. Our goal is to offer valuable information for both the Toronto Police Service and local cyclists.
+
+For law enforcement, understanding these patterns can support more effective resource allocation, allowing for targeted interventions in high-risk areas during specific times. For cyclists, being aware of these trends can help inform safer decisions about where and when to park their bicycles, as well as understand which bike brands are most frequently targeted by thieves. Through this analysis, we hope to foster a safer environment for Toronto's cycling community and contribute to efforts to reduce bike thefts citywide.
+
+# Toronto Theft Map
+
+To provide an overview of Toronto's bike theft landscape, we begin by examining spatial variations in theft incidents across neighborhoods. This map visualization presents a year-by-year spatial breakdown of bike thefts from 2014 to 2024, highlighting neighborhoods with higher theft rates and fluctuations over time.
+
+The interactive map allows users to select specific neighborhoods and view the total number of reported incidents for a chosen year. Each incident marker also provides detailed information, such as the date, type, and estimated value of the stolen bike. The insights gained from this visualization highlight areas that could benefit from increased police presence and inform cyclists about neighborhoods where caution is warranted, particularly in high-density, high-traffic areas.
+
+```{r, message=FALSE,echo=FALSE,warning=FALSE}
+library(leaflet)
+library(sf)
+library(dplyr)
+library(htmlwidgets)
+library(leaflet.extras)
+library(viridis)
+
+# Load and process the data
+bike_thefts_sf <- st_read("Bicycle_Thefts_Open_Data.geojson", quiet = TRUE) %>%
+  mutate(
+    occurence_date = as.Date(OCC_DATE, format = "%a, %d %b %Y %H:%M:%S GMT"),
+    report_date = as.Date(REPORT_DATE, format = "%a, %d %b %Y %H:%M:%S GMT")
+  )
+
+neighborhoods_sf <- st_read("Neighbourhoods - 4326.geojson", quiet = TRUE)
+
+# Clean neighborhood names
+bike_thefts_sf$NEIGHBOURHOOD_158 <- tolower(trimws(gsub(" \\(\\d+\\)", "", bike_thefts_sf$NEIGHBOURHOOD_158)))
+neighborhoods_sf$AREA_NAME <- tolower(trimws(neighborhoods_sf$AREA_NAME))
+
+# Calculate incidents per neighborhood
+incident_totals <- bike_thefts_sf %>%
+  st_drop_geometry() %>%  # Remove geometry before grouping
+  group_by(NEIGHBOURHOOD_158) %>%
+  summarise(
+    total_incidents = n(),
+    avg_bike_cost = mean(BIKE_COST, na.rm = TRUE),
+    .groups = 'drop'
+  )
+
+# Join data with neighborhoods
+neighborhoods_sf <- neighborhoods_sf %>%
+  left_join(incident_totals, by = c("AREA_NAME" = "NEIGHBOURHOOD_158"))
+
+# Create color palette for neighborhoods based on incident count
+pal <- colorNumeric(
+  palette = "viridis",
+  domain = neighborhoods_sf$total_incidents,
+  na.color = "#808080"
+)
+
+# Extract coordinates and create regular dataframe for markers
+bike_thefts_markers <- bike_thefts_sf %>%
+  st_coordinates() %>%
+  as.data.frame() %>%
+  rename(Longitude = X, Latitude = Y) %>%
+  bind_cols(st_drop_geometry(bike_thefts_sf))
+
+# Create custom icons for different price ranges
+createPriceIcon <- function(price) {
+  if (is.na(price)) return("gray")
+  else if (price >= 2000) return("red")
+  else if (price >= 1000) return("orange")
+  else if (price >= 500) return("yellow")
+  else return("green")
+}
+
+bike_thefts_markers$icon_color <- sapply(bike_thefts_markers$BIKE_COST, createPriceIcon)
+
+# Create the map
+map <- leaflet() %>%
+  # Add different map tile layers
+  addProviderTiles(providers$CartoDB.Positron, group = "Light") %>%
+  addProviderTiles(providers$CartoDB.DarkMatter, group = "Dark") %>%
+  addProviderTiles(providers$OpenStreetMap, group = "OpenStreetMap") %>%
+  
+  # Set initial view
+  setView(lng = -79.3832, lat = 43.6532, zoom = 11) %>%
+  
+  # Add neighborhood choropleth
+  addPolygons(
+    data = neighborhoods_sf,
+    fillColor = ~pal(total_incidents),
+    weight = 1,
+    opacity = 1,
+    color = "white",
+    dashArray = "3",
+    fillOpacity = 0.7,
+    highlight = highlightOptions(
+      weight = 2,
+      color = "#666",
+      dashArray = "",
+      fillOpacity = 0.7,
+      bringToFront = TRUE
+    ),
+    label = ~paste0(
+      toupper(AREA_NAME), 
+      ": ", 
+      total_incidents, 
+      " incidents",
+      "\nAvg. Bike Cost: $", 
+      round(avg_bike_cost, 2)
+    ),
+    group = "Neighborhood Heat Map"
+  )
+
+# Add markers with clustering for each year
+years <- 2014:2024
+for (year in years) {
+  bike_thefts_year <- bike_thefts_markers %>% filter(OCC_YEAR == year)
+  
+  map <- map %>%
+    addCircleMarkers(
+      data = bike_thefts_year,
+      lng = ~Longitude,
+      lat = ~Latitude,
+      radius = 5,
+      color = ~icon_color,
+      fillOpacity = 0.8,
+      stroke = FALSE,
+      popup = ~paste(
+        "<strong>Theft Details</strong><br>",
+        "Neighborhood: ", NEIGHBOURHOOD_158, "<br>",
+        "Date: ", format(occurence_date, "%B %d, %Y"), "<br>",
+        "Offense: ", PRIMARY_OFFENCE, "<br>",
+        "Bike Make: ", ifelse(is.na(BIKE_MAKE), "Unknown", BIKE_MAKE), "<br>",
+        "Bike Cost: $", ifelse(is.na(BIKE_COST), "Unknown", BIKE_COST)
+      ),
+      clusterOptions = markerClusterOptions(
+        showCoverageOnHover = FALSE,
+        zoomToBoundsOnClick = TRUE,
+        spiderfyOnMaxZoom = TRUE
+      ),
+      group = as.character(year)
+    )
+}
+
+# Add legend
+map <- map %>%
+  addLegend(
+    position = "bottomright",
+    pal = pal,
+    values = neighborhoods_sf$total_incidents,
+    title = "Total Incidents",
+    opacity = 0.7
+  ) %>%
+  addLegend(
+    position = "bottomright",
+    colors = c("green", "yellow", "orange", "red", "gray"),
+    labels = c("< $500", "$500-999", "$1000-1999", "$2000+", "Unknown"),
+    title = "Bike Value",
+    opacity = 0.7
+  )
+
+# Add layer controls
+map <- map %>%
+  addLayersControl(
+    baseGroups = c("Light", "Dark", "OpenStreetMap"),
+    overlayGroups = c("Neighborhood Heat Map", as.character(years)),
+    options = layersControlOptions(collapsed = FALSE)
+  ) %>%
+  hideGroup(as.character(years[-length(years)])) %>% # Show only latest year initially
+  
+  # Add scale bar and mini map
+  addScaleBar(position = "bottomleft") %>%
+  addMiniMap(
+    toggleDisplay = TRUE,
+    position = "bottomleft"
+  )
+
+# Display the map
+map
+```
+
+The data reveals that **bike thefts are more frequent in densely urbanized neighborhoods compared to less populated areas**. High-traffic zones present greater opportunities for theft, as they feature a larger number of bicycles parked in public spaces, and anonymity makes it easier for thieves to operate. Conversely, less urbanized neighborhoods have fewer incidents, likely due to lower foot traffic and fewer accessible bicycles.
+
+The map categorizes incidents by bike value using **color codes**, allowing users to identify areas with higher-value thefts, providing additional insight into theft patterns by neighborhood. The findings suggest that bikes **parked on public streets are particularly vulnerable**, emphasizing the importance of secure parking options in reducing theft risk. Cyclists are advised to prioritize secure locations, use high-quality locks, and choose areas with visibility or surveillance, especially in neighborhoods with elevated theft rates.
+
+Users can click on each incident marker to view **detailed information** about each theft, including the time and date, report time, bike type, and estimated value. This interactive feature provides guidance:
+
+-   **For Cyclists**: Knowing the timing and types of thefts helps cyclists avoid high-risk locations at specific times, particularly when leaving higher-value bikes unattended.
+
+-   **For Police**: The data supports strategic decision-making in resource allocation, allowing law enforcement to focus on high-density neighborhoods and potentially increase patrols or install surveillance in high-risk locations during peak times.
+
+While this map highlights spatial patterns in bike theft, our next visualization reveals broader trends over time, offering a clearer picture of how theft incidents have changed year by year across the city.
+
+# Bike Theft Time Trend
+
+The following graph shows the total bike theft incidents across Toronto from 2014 to 2024, with the x-axis representing years and the y-axis displaying the total number of incidents, allowing users to observe trends such as peaks around 2018–2019 and a decline by 2024. Users can easily add or remove specific neighborhoods by selecting or deselecting them via the selection bar or by clicking on the side legend, enabling a customized view that highlights localized trends. This interactive feature makes it simple to compare high-risk areas and track how incidents change over time across different parts of the city.
+
+
+```{r, message=FALSE,echo=FALSE,warning=FALSE}
+# Load required libraries
+library(tidyverse)
+library(plotly)
+
+# Read and process the data
+data <- read.csv("Bicycle_Thefts_Open_Data.csv")
+
+# Function to clean neighborhood names (remove numbers in parentheses)
+clean_neighborhood_name <- function(name) {
+  gsub(" \\([0-9]+\\)$", "", name)  # Remove numbers in parentheses at the end
+}
+
+# Define a fixed color palette with distinct colors
+colors <- c(
+  "#E41A1C", # red
+  "#377EB8", # blue
+  "#4DAF4A", # green
+  "#984EA3", # purple
+  "#FF7F00", # orange
+  "#A65628", # brown
+  "#F781BF", # pink
+  "#1B9E77", # teal
+  "#D95F02", # orange-red
+  "#7570B3", # purple-blue
+  "#E7298A", # magenta
+  "#66A61E", # lime green
+  "#E6AB02", # gold
+  "#A6761D", # dark brown
+  "#666666"  # gray
+)
+
+# Clean neighborhood names in data
+filtered_data <- data %>%
+  filter(OCC_YEAR >= 2014, OCC_YEAR <= 2024) %>%
+  mutate(NEIGHBOURHOOD_140 = sapply(NEIGHBOURHOOD_140, clean_neighborhood_name))
+
+# Find top 5 neighborhoods
+top_5_neighborhoods <- filtered_data %>%
+  group_by(NEIGHBOURHOOD_140) %>%
+  summarise(total_thefts = n()) %>%
+  arrange(desc(total_thefts)) %>%
+  head(5) %>%
+  pull(NEIGHBOURHOOD_140)
+
+# Create yearly aggregation by neighborhood
+yearly_thefts <- filtered_data %>%
+  group_by(NEIGHBOURHOOD_140, OCC_YEAR) %>%
+  summarise(theft_count = n(), .groups = 'drop') %>%
+  mutate(
+    is_top_5 = NEIGHBOURHOOD_140 %in% top_5_neighborhoods
+  )
+
+# Create base plot
+plot <- plot_ly() %>%
+  layout(
+    title = list(
+      text = "Annual Bicycle Thefts by Neighborhood (2014-2024)",
+      x = 0.5,
+      font = list(size = 20)
+    ),
+    xaxis = list(
+      title = "Year",
+      titlefont = list(size = 14),
+      tickmode = "array",
+      ticktext = 2014:2024,
+      tickvals = 2014:2024,
+      dtick = 1
+    ),
+    yaxis = list(
+      title = "Number of Thefts",
+      titlefont = list(size = 14)
+    ),
+    showlegend = TRUE,
+    legend = list(
+      x = 1.02,
+      y = 0.95,
+      font = list(size = 10),
+      borderwidth = 1,
+      bgcolor = "#ffffff",
+      bordercolor = "#cccccc"
+    ),
+    margin = list(r = 150),
+    paper_bgcolor = 'white',
+    plot_bgcolor = 'white'
+  )
+
+# Create traces list
+neighborhoods <- unique(yearly_thefts$NEIGHBOURHOOD_140)
+traces <- list()
+
+for(i in seq_along(neighborhoods)) {
+  hood <- neighborhoods[i]
+  hood_data <- yearly_thefts %>% 
+    filter(NEIGHBOURHOOD_140 == hood) %>%
+    complete(OCC_YEAR = 2014:2024, 
+             fill = list(theft_count = 0, 
+                        NEIGHBOURHOOD_140 = hood,
+                        is_top_5 = hood %in% top_5_neighborhoods))
+  
+  color_index <- ((i-1) %% length(colors)) + 1
+  
+  trace <- list(
+    x = hood_data$OCC_YEAR,
+    y = hood_data$theft_count,
+    name = hood,
+    type = 'scatter',
+    mode = 'lines+markers',
+    line = list(color = colors[color_index], width = 2),
+    marker = list(color = colors[color_index], size = 8),
+    text = paste(
+      "Neighborhood:", hood_data$NEIGHBOURHOOD_140,
+      "<br>Year:", hood_data$OCC_YEAR,
+      "<br>Thefts:", hood_data$theft_count
+    ),
+    hoverinfo = "text",
+    visible = TRUE
+  )
+  
+  traces[[i]] <- trace
+}
+
+# Add all traces to plot
+for(trace in traces) {
+  plot <- plot %>% add_trace(
+    x = trace$x,
+    y = trace$y,
+    name = trace$name,
+    type = trace$type,
+    mode = trace$mode,
+    line = trace$line,
+    marker = trace$marker,
+    text = trace$text,
+    hoverinfo = trace$hoverinfo,
+    visible = if(trace$name %in% top_5_neighborhoods) TRUE else "legendonly"
+  )
+}
+
+# Add buttons for selections
+plot <- plot %>%
+  layout(
+    updatemenus = list(
+      list(
+        type = "buttons",
+        direction = "right",
+        xanchor = "left",
+        yanchor = "top",
+        pad = list(r = 10),
+        y = 1.15,
+        x = 0.1,
+        buttons = list(
+          list(
+            method = "update",
+            args = list(list(visible = TRUE)),
+            label = "All"
+          ),
+          list(
+            method = "update",
+            args = list(list(visible = sapply(neighborhoods, function(x) 
+              if(x %in% top_5_neighborhoods) TRUE else "legendonly"))),
+            label = "Top 5"
+          ),
+          list(
+            method = "update",
+            args = list(list(visible = "legendonly")),
+            label = "None"
+          )
+        )
+      )
+    )
+  )
+
+# Display the plot
+plot
+
+```
+
+The second visualization illustrates the overall trend in bike theft incidents across all neighborhoods in Toronto from 2014 to 2024. The data demonstrates a **gradual increase** in thefts from 2014, peaking around 2018-2019 with approximately 4,000 incidents. After this peak, a **noticeable decline** occurs, particularly from 2023 to 2024, when incidents drop to just over 1,000.
+
+The peak in thefts around 2018-2019 may be attributed to the expansion of **cycling infrastructure** during this period, which increased the number of bicycles and, consequently, opportunities for theft. Additionally, limited awareness regarding effective security measures likely contributed to the surge in incidents. In response, initiatives such as Cycle Toronto's #EndBikeTheft campaign and improved analytics from the Toronto Police Service have contributed to a steady decline in thefts in recent years.
+
+More specifically, targeted initiatives like "Project Sentry," launched by the Toronto Police Service in 2024, focused on **recovering stolen bicycles**, leading to successful recoveries and acting as a deterrent against theft. The neighborhoods with the highest incidents—**Annex, Downtown Yonge East, St. Lawrence-East Bayfront-The Islands, Wellington Place, and Yonge-Bay Corridor**—show similar patterns, highlighting the importance of continued preventive efforts in these urban areas.
+
+These temporal trends demonstrate the effectiveness of public education and data-driven initiatives in reducing bike thefts, reinforcing the need for cyclists to adopt strong security practices and for law enforcement to maintain targeted interventions.
+
+# Bicycle Theft Incidents by Time of Day
+
+Our Third visualization shifts focus from the spatial distribution of bicycle thefts to the temporal dimension, revealing critical insights into when these thefts are most likely to occur. Through a detailed analysis of theft incidents by hour, we observe distinct peaks during specific times of the day, highlighting the periods of highest risk for bicycle owners.
+
+```{r, message=FALSE,echo=FALSE,warning=FALSE}
+library(plotly)
+library(dplyr)
+library(tidyr)
+library(readr)
+
+# Read the data
+bike_thefts_data <- read_csv('combined_Data.csv')
+
+# Filter data for 2014-2024
+bike_thefts_data <- bike_thefts_data %>%
+  filter(OCC_YEAR >= 2014, OCC_YEAR <= 2024)
+
+# Calculate thefts by hour for each year
+hourly_thefts <- bike_thefts_data %>%
+  group_by(OCC_YEAR, OCC_HOUR) %>%
+  summarise(count = n(), .groups = 'drop') %>%
+  # Ensure we have all hours (0-23) for each year
+  complete(OCC_YEAR, OCC_HOUR = 0:23, fill = list(count = 0))
+
+# Calculate average thefts per hour across all years
+average_hourly_thefts <- hourly_thefts %>%
+  group_by(OCC_HOUR) %>%
+  summarise(
+    avg_count = mean(count),
+    .groups = 'drop'
+  )
+
+# Create base plot
+plot <- plot_ly() %>%
+  layout(
+    title = list(
+      text = "Bicycle Thefts by Hour of Day (2014-2024)",
+      x = 0.5,
+      font = list(size = 20)
+    ),
+    xaxis = list(
+      title = "Hour of Day",
+      titlefont = list(size = 14),
+      tickmode = "array",
+      ticktext = c("12 AM", paste(1:11, "AM"), 
+                  "12 PM", paste(1:11, "PM")),
+      tickvals = 0:23,
+      tickangle = 45,
+      showgrid = TRUE,
+      gridcolor = '#E5E5E5'
+    ),
+    yaxis = list(
+      title = "Number of Thefts",
+      titlefont = list(size = 14),
+      showgrid = TRUE,
+      gridcolor = '#E5E5E5'
+    ),
+    plot_bgcolor = "white",
+    paper_bgcolor = "white",
+    margin = list(t = 100)
+  )
+
+# Add trace for average across all years
+plot <- plot %>%
+  add_bars(
+    data = average_hourly_thefts,
+    x = ~OCC_HOUR,
+    y = ~avg_count,
+    name = "Average Across Years",
+    marker = list(color = "#1f77b4"),
+    visible = TRUE,
+    hovertemplate = paste(
+      "Hour: %{x}<br>",
+      "Average Thefts: %{y:.1f}<br>",
+      "<extra>Average Across Years</extra>"
+    )
+  )
+
+# Add traces for individual years
+years <- 2014:2024
+for(year in years) {
+  year_data <- filter(hourly_thefts, OCC_YEAR == year)
+  
+  plot <- plot %>%
+    add_bars(
+      data = year_data,
+      x = ~OCC_HOUR,
+      y = ~count,
+      name = as.character(year),
+      marker = list(color = "#ff7f0e"),
+      visible = FALSE,
+      hovertemplate = paste(
+        "Year: ", year, "<br>",
+        "Hour: %{x}<br>",
+        "Thefts: %{y}<br>",
+        "<extra></extra>"
+      )
+    )
+}
+
+# Create buttons for year selection
+buttons <- list(
+  # Button for average
+  list(
+    args = list(list(visible = c(TRUE, rep(FALSE, length(years))))),
+    label = "Average Across Years",
+    method = "restyle"
+  )
+)
+
+# Add buttons for each year
+for(i in seq_along(years)) {
+  visibility <- rep(FALSE, 1 + length(years))  # 1 extra for "Average" trace
+  visibility[i + 1] <- TRUE  # +1 because "Average" is first
+  
+  buttons[[i + 1]] <- list(
+    args = list(list(visible = visibility)),
+    label = as.character(years[i]),
+    method = "restyle"
+  )
+}
+
+# Add dropdown menu
+plot <- plot %>%
+  layout(
+    updatemenus = list(
+      list(
+        buttons = buttons,
+        direction = "down",
+        showactive = TRUE,
+        x = 0.1,
+        y = 1.15,
+        xanchor = "left",
+        yanchor = "top"
+      )
+    ),
+    annotations = list(
+      # Year selector label
+      list(
+        text = "Select Year:",
+        x = 0,
+        y = 1.15,
+        xref = "paper",
+        yref = "paper",
+        showarrow = FALSE,
+        font = list(size = 14)
+      )
+    )
+  )
+
+# Display the plot
+plot
+```
+
+The histogram provided allows for an immediate visual grasp of the times when bicycle thefts surge. Notably, the frequency of thefts spikes significantly in the late afternoon and early evening hours, from approximately 3 PM to 7 PM. This pattern aligns with the end of a typical workday, suggesting that thieves might be capitalizing on the increased opportunity presented by commuters leaving their bikes unattended as they transition from work to evening activities.
+
+**Insights for Cyclists and City Planners:**
+
+-   **For Cyclists:** This visualization serves as a practical guide for planning bike parking. Cyclists are advised to be particularly vigilant during late afternoon and early evening, ensuring that bicycles are securely locked and, if possible, parked in locations with high visibility or monitored by surveillance.
+
+-   **For City Planners and Law Enforcement:** The data highlights the need for increased security measures during peak theft hours. This could include the strategic placement of more secure bike racks and increased patrols or CCTV monitoring in key areas during these high-risk times.
+
+By exploring detailed information on each incident, such as the exact time and location of thefts, further preventive measures can be tailored to address the specific vulnerabilities exposed by the data. The temporal trends observed here naturally lead to our next visualization, which examines the relationship between bike makes and theft frequency, offering insights into which bicycle brands are targeted most frequently and might require additional protective measures.
+
+# Bike Make Susceptibility to Theft
+
+This fourth visualization in our series **focuses on an examination of bicycle makes and their susceptibility to theft.** This detailed analysis provides a clear representation of which bike brands are most frequently targeted by thieves, as well as the percentage of each brand of all bikes being stolen, highlighting the brands that present higher risks for owners.
+
+```{r, message=FALSE,echo=FALSE,warning=FALSE}
+library(dplyr)
+library(readr)
+library(DT)
+
+# Load data
+bike_thefts_data <- read_csv('Bicycle_Thefts_Open_Data.csv', col_types = cols()) %>%
+  filter(OCC_YEAR >= 2014, OCC_YEAR <= 2024)
+
+# Calculate total thefts by bike make
+theft_summary <- bike_thefts_data %>%
+  group_by(BIKE_MAKE) %>%
+  summarise(Total_Thefts = n(), .groups = 'drop') %>%
+  mutate(BIKE_MAKE = ifelse(is.na(BIKE_MAKE) | BIKE_MAKE == "", "Unknown", BIKE_MAKE),
+         Percentage = round(Total_Thefts / sum(Total_Thefts) * 100, 2)) %>%
+  arrange(desc(Total_Thefts))
+
+# Create an interactive table using DT
+theft_table <- datatable(
+  theft_summary,
+  colnames = c("Bike Make", "Total Thefts", "Percentage"),
+  options = list(
+    pageLength = 10,
+    lengthMenu = list(c(10, 25, 50, -1), c('10', '25', '50', 'All')),
+    searching = TRUE,
+    columnDefs = list(
+      list(targets = 2, render = JS("
+        function(data, type, row, meta) {
+          return type === 'display' ?
+            data.toString().replace(/\\B(?=(\\d{3})+(?!\\d))/g, ',') : data;
+        }
+      "))
+    )
+  ),
+  extensions = 'Buttons',
+  callback = JS("
+    table.on('draw.dt', function() {
+      var buttons = document.querySelectorAll('.dt-buttons button');
+      buttons.forEach(function(button) {
+        button.classList.add('btn', 'btn-default');
+      });
+    });
+  ")
+) %>%
+  formatStyle(
+    'Total_Thefts',
+    background = styleColorBar(range(theft_summary$Total_Thefts), 'lightblue'),
+    backgroundSize = '98% 88%',
+    backgroundRepeat = 'no-repeat',
+    backgroundPosition = 'center'
+  ) %>%
+  formatRound(3, digits = 2)
+
+# Render the interactive table in the HTML output
+theft_table
+
+```
+
+By deploying an interactive table format, the visualization allows users to select and view specific bike makes, immediately showing the total number of thefts associated with each brand from 2014 to 2024. The results are dynamically updated and ranked, with the most stolen makes appearing at the top of the list. This direct comparison across different brands reveals a notable trend: high-end and popular bike makers are disproportionately targeted, likely due to their higher resale value and demand in the black market.
+
+**Insights for Cyclists and Retailers:**
+
+-   **For Cyclists:** This data is crucial for bike owners when making purchasing decisions, influencing both the choice of bike make and the security investments they might consider. Owners of high-risk brands are advised to invest in advanced locking mechanisms and to be more cautious about parking locations, especially in identified high-theft areas.
+
+-   **For Retailers and Manufacturers:** Understanding which bikes are more likely to be stolen can help retailers advise customers on security measures and insurance options. Manufacturers may also consider integrating enhanced security features into designs of models frequently targeted.
+
+The findings from this visualization lead us to consider broader implications and preventive strategies, setting the stage for a discussion on improvements in community surveillance, public awareness campaigns, and potential technological innovations in bicycle security.
+
+# Conclusion
+
+Our analysis of bicycle theft in Toronto from 2014 to 2024 reveals key patterns and actionable insights for both cyclists and urban planners. The data indicates that densely populated neighborhoods and public streets are hotspots for theft, especially during late afternoon and early evening hours. High-end bike brands are particularly vulnerable, underscoring the need for robust security measures and strategic parking decisions.
+
+For city officials, these findings support the development of enhanced surveillance and targeted policing strategies in high-risk areas. By integrating public education initiatives with improved urban infrastructure, it is possible to significantly reduce the rate of bicycle thefts, creating a safer environment for Toronto's cycling community.
