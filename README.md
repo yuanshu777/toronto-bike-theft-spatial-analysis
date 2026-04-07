@@ -1,35 +1,90 @@
-﻿# Toronto Bike Theft Spatial Analysis (2014-2024)
+﻿# Toronto Bike Theft Intelligence Dashboard (2014-2024)
 
-## Project Summary
-This project analyzes Toronto bike theft incidents with geospatial and temporal visualizations to identify high-risk locations, periods, and theft patterns.
+[![R](https://img.shields.io/badge/R-4.x-276DC3)](https://www.r-project.org/)
+[![Geo](https://img.shields.io/badge/Analysis-Spatial%20%26%20Temporal-2F855A)](#)
+[![Status](https://img.shields.io/badge/Project-Portfolio%20Ready-111827)](#)
 
-## Policy/Product Question
-Where and when do bike theft incidents cluster, and what practical prevention insights can be derived for cyclists and city stakeholders?
+An interactive, data-driven analysis of bike theft in Toronto using spatial boundaries, incident-level records, and trend diagnostics.
 
-## Dataset
-- `Bicycle_Thefts_Open_Data.csv` / `.geojson`: theft incidents
-- `Neighbourhoods - 4326.geojson`: neighborhood boundaries
-- `neighbourhood-profiles-2021-158-model.xlsx`: neighborhood profile data
-- Time span in analysis: 2014-2024
+## TL;DR
+- Covers **36,125 reported incidents** across **158 neighborhoods**.
+- Combines **interactive mapping**, **year-by-year trends**, and **theft pattern profiling**.
+- Built to support practical decisions for cyclists and city/public-safety stakeholders.
 
-## Methodology
-- Spatial joins between incidents and neighborhoods
-- Interactive mapping (Leaflet)
-- Trend analysis by year and neighborhood
-- Exploratory profiling of theft timing and bike make/value patterns
+## Problem Statement
+Bike theft is both a public safety and mobility issue in Toronto. This project asks:
 
-## Repository Contents
-- `A2/313a2 try.Rmd`: source analysis
-- `A2/313a2-try.html` and `313a2-try (1).html`: rendered interactive reports
-- `313A2.pdf`: project report
+**Where, when, and under what conditions do theft risks concentrate, and what actionable prevention insights can we produce from open municipal data?**
 
-## Large File Note
-Some generated artifacts are very large and should stay out of GitHub history (see `.gitignore`).
+## What This Project Delivers
+- Spatial hotspot visibility by neighborhood and year.
+- Temporal trend analysis from 2014 to 2024.
+- Theft pattern profiling by bike value/make and time-of-day behavior.
+- Interactive report artifacts suitable for stakeholder walkthroughs.
 
-## How to Reproduce
+## Data
+### Core Sources
+- `A2/Bicycle_Thefts_Open_Data.csv`
+- `A2/Bicycle_Thefts_Open_Data.geojson`
+- `A2/Neighbourhoods - 4326.geojson`
+- `A2/neighbourhood-profiles-2021-158-model.xlsx`
+
+### Scope
+- Time window: **2014-2024**
+- Geography: **Toronto neighborhoods**
+
+## Methods
+- Spatial preprocessing and neighborhood harmonization (`sf`, `dplyr`).
+- Interactive map layers with incident-level detail (`leaflet`, `htmlwidgets`).
+- Trend and exploratory visualization (`ggplot2`, `plotly`, `ggiraph`).
+- Narrative synthesis for non-technical stakeholders.
+
+## Repository Structure
+```text
+313/
+  README.md
+  DEPLOYMENT.md
+  A2/
+    313a2 try.Rmd
+    313a2-try.html
+    Bicycle_Thefts_Open_Data.csv
+    Bicycle_Thefts_Open_Data.geojson
+    Neighbourhoods - 4326.geojson
+    neighbourhood-profiles-2021-158-model.xlsx
+    toronto_bike_theft_density_2020.png
+  313A2.pdf
+```
+
+## Demo Artifacts
+- Interactive HTML report: `A2/313a2-try.html`
+- Alternate render: `313a2-try (1).html`
+- PDF report: `313A2.pdf`
+
+Optional preview image:
+
+![Toronto bike theft density](A2/toronto_bike_theft_density_2020.png)
+
+## Reproducibility
 ```r
-# In R
+source("requirements.R")
 rmarkdown::render("A2/313a2 try.Rmd")
 ```
 
-Required packages include `sf`, `dplyr`, `leaflet`, `ggplot2`, `plotly`, `ggiraph`.
+## Live Presentation: Is Shiny/HTML Better?
+Yes. For recruiter impact, a **live interactive demo** is much stronger than static screenshots.
+
+Recommended options:
+1. Host the rendered HTML via GitHub Pages (fastest).
+2. Deploy a Shiny version to shinyapps.io (best UX for walkthroughs).
+
+See: `DEPLOYMENT.md` for step-by-step options.
+
+## Limitations
+- Incident data reflects reported thefts, not all thefts.
+- Correlational analysis only; not a causal model.
+- Neighborhood-level aggregation can mask micro-location effects.
+
+## Roadmap
+- Add a streamlined Shiny app entrypoint with key controls.
+- Add model-based risk scoring by neighborhood-hour buckets.
+- Add automated monthly refresh pipeline.
